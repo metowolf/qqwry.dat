@@ -15,7 +15,7 @@ const download = async () => {
   await execa('unzip', ['./temp/download.zip', '-d', './temp'])
 }
 
-const AREA_FALLBACK_MAX_CHARS = 5
+const AREA_FALLBACK_POLICY = 'slash-prefix'
 
 const extract = async () => {
   const rows = []
@@ -27,8 +27,8 @@ const extract = async () => {
     rows.push({ startIp, endIp, geo, isp })
   })
 
-  const buildWithAreaLimit = areaMaxChars => {
-    const qqwryPacker = new QQWryPacker(areaMaxChars ? { areaMaxChars } : {})
+  const buildWithAreaPolicy = areaPolicy => {
+    const qqwryPacker = new QQWryPacker(areaPolicy ? { areaPolicy } : {})
     for (const { startIp, endIp, geo, isp } of rows) {
       qqwryPacker.insert(startIp, endIp, geo, isp)
     }
@@ -37,11 +37,11 @@ const extract = async () => {
 
   let buffer
   try {
-    buffer = buildWithAreaLimit()
+    buffer = buildWithAreaPolicy()
   } catch (error) {
     if (error.code !== 'ERR_QQWRY_OFFSET_OVERFLOW') throw error
-    console.warn(`Legacy QQWry 24-bit limit reached. Retrying with area truncated to ${AREA_FALLBACK_MAX_CHARS} characters.`)
-    buffer = buildWithAreaLimit(AREA_FALLBACK_MAX_CHARS)
+    console.warn('Legacy QQWry 24-bit limit reached. Retrying with area slash-prefix normalization.')
+    buffer = buildWithAreaPolicy(AREA_FALLBACK_POLICY)
   }
 
   await fs.promises.mkdir('./dist', { recursive: true })

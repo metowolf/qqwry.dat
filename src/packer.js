@@ -13,7 +13,7 @@ const DEFAULT_AREA = 'CZ88.NET'
 class QQWryPacker {
   constructor(options = {}) {
     this.ipTree = new Map()
-    this.areaMaxChars = options.areaMaxChars ?? null
+    this.areaPolicy = options.areaPolicy ?? 'full'
   }
 
   insert(startIP, endIP, country, area = DEFAULT_AREA) {
@@ -217,8 +217,9 @@ class QQWryPacker {
   }
 
   _normalizeArea(area) {
-    if (!this.areaMaxChars || area.length <= this.areaMaxChars) return area
-    return Array.from(area).slice(0, this.areaMaxChars).join('')
+    if (this.areaPolicy !== 'slash-prefix') return area
+    const prefix = area.split('/')[0]
+    return prefix || area
   }
 
   _assertOffset(offset, label) {
