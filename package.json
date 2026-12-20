@@ -6,7 +6,8 @@
   "author": "metowolf <i@i-meto.com>",
   "license": "MIT",
   "scripts": {
-    "build": "node src/build.js"
+    "build": "node src/build.js",
+    "test": "node --test"
   },
   "devDependencies": {
     "@ipdb/czdb": "^0.0.2",
