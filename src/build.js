@@ -15,23 +15,35 @@ const download = async () => {
   await execa('unzip', ['./temp/download.zip', '-d', './temp'])
 }
 
+const AREA_FALLBACK_MAX_CHARS = 5
+
 const extract = async () => {
-  const qqwryPacker = new QQWryPacker()
+  const rows = []
   const decoder = new Decoder('./temp/cz88_public_v4.czdb', CZDB_TOKEN)
   decoder.dump(info => {
     const { startIp, endIp, regionInfo } = info
-    // 过滤 IPv6
-    if (startIp.includes(':')) {
-      return
-    }
-    // 分离 geo, isp
+    if (startIp.includes(':')) return
     const [geo, isp] = regionInfo.split('\t', 2)
-    // 生成记录
-    qqwryPacker.insert(startIp, endIp, geo, isp)
+    rows.push({ startIp, endIp, geo, isp })
   })
 
-  // 生成二进制文件
-  const buffer = qqwryPacker.build()
+  const buildWithAreaLimit = areaMaxChars => {
+    const qqwryPacker = new QQWryPacker(areaMaxChars ? { areaMaxChars } : {})
+    for (const { startIp, endIp, geo, isp } of rows) {
+      qqwryPacker.insert(startIp, endIp, geo, isp)
+    }
+    return qqwryPacker.build()
+  }
+
+  let buffer
+  try {
+    buffer = buildWithAreaLimit()
+  } catch (error) {
+    if (error.code !== 'ERR_QQWRY_OFFSET_OVERFLOW') throw error
+    console.warn(`Legacy QQWry 24-bit limit reached. Retrying with area truncated to ${AREA_FALLBACK_MAX_CHARS} characters.`)
+    buffer = buildWithAreaLimit(AREA_FALLBACK_MAX_CHARS)
+  }
+
   await fs.promises.mkdir('./dist', { recursive: true })
   fs.writeFileSync('./dist/qqwry.dat', buffer)
 }

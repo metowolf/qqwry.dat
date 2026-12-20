@@ -59,3 +59,14 @@ test('无效地址和反向区间在插入时失败', () => {
   assert.throws(() => packer.insert('256.0.0.1', '1.0.0.1', 'a', 'b'), /Invalid IPv4/)
   assert.throws(() => packer.insert('2.0.0.0', '1.0.0.0', 'a', 'b'), /Invalid IPv4 range/)
 })
+
+test('容量回退选项限制 area 长度且仍生成标准文件', () => {
+  const packer = new QQWryPacker({ areaMaxChars: 5 })
+  packer.insert('2.2.2.0', '2.2.2.0', 'Country', '区域详情超过五个字符')
+  const data = packer.build()
+  const firstIndex = data.readUInt32LE(0)
+  const recordOffset = data.readUIntLE(firstIndex + 4, 3)
+  const countryEnd = data.indexOf(0, recordOffset + 4)
+  const areaEnd = data.indexOf(0, countryEnd + 1)
+  assert.ok(areaEnd - countryEnd - 1 <= 10)
+})

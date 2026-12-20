@@ -11,8 +11,9 @@ const DEFAULT_AREA = 'CZ88.NET'
  * 合并相邻网段，再决定使用直接字符串、0x01 组合重定向或 0x02 字符串重定向。
  */
 class QQWryPacker {
-  constructor() {
+  constructor(options = {}) {
     this.ipTree = new Map()
+    this.areaMaxChars = options.areaMaxChars ?? null
   }
 
   insert(startIP, endIP, country, area = DEFAULT_AREA) {
@@ -24,7 +25,7 @@ class QQWryPacker {
     this.ipTree.set(startIPInt, {
       endIPInt,
       country: country == null ? '' : String(country),
-      area: area ? String(area) : DEFAULT_AREA,
+      area: this._normalizeArea(area ? String(area) : DEFAULT_AREA),
     })
   }
 
@@ -144,7 +145,9 @@ class QQWryPacker {
     for (const recordOffset of recordOffsets) maxPointerOffset = Math.max(maxPointerOffset, recordOffset)
     if (poolBuffer.length > 0) maxPointerOffset = Math.max(maxPointerOffset, offset + poolBuffer.length - 1)
     if (maxPointerOffset > MAX_OFFSET) {
-      throw new Error(`QQWry 24-bit address limit exceeded: max=${maxPointerOffset}, records=${plans.reduce((size, plan) => size + plan.length, 0)}, pool=${poolBuffer.length}`)
+      const error = new Error(`QQWry 24-bit address limit exceeded: max=${maxPointerOffset}, records=${plans.reduce((size, plan) => size + plan.length, 0)}, pool=${poolBuffer.length}`)
+      error.code = 'ERR_QQWRY_OFFSET_OVERFLOW'
+      throw error
     }
     for (const [i, plan] of plans.entries()) {
       if (plan.kind === 'pair') {
@@ -211,6 +214,11 @@ class QQWryPacker {
 
   _encode(value) {
     return iconv.encode(value, 'gbk')
+  }
+
+  _normalizeArea(area) {
+    if (!this.areaMaxChars || area.length <= this.areaMaxChars) return area
+    return Array.from(area).slice(0, this.areaMaxChars).join('')
   }
 
   _assertOffset(offset, label) {
